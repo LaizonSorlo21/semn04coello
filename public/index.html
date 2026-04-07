@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Gestión de Items</title>
+
+    <style>
+        body {
+            font-family: Arial;
+            padding: 20px;
+            background-color: #f4f6f8;
+        }
+
+        h1, h2, h3 {
+            color: #333;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: auto;
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0px 0px 10px rgba(0,0,0,0.1);
+        }
+
+        input {
+            margin: 5px;
+            padding: 8px;
+            width: 200px;
+        }
+
+        button {
+            margin: 5px;
+            padding: 8px 12px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .btn-guardar { background: #28a745; color: white; }
+        .btn-editar { background: #ffc107; }
+        .btn-eliminar { background: #dc3545; color: white; }
+        .btn-buscar { background: #007bff; color: white; }
+
+        li {
+            margin: 10px 0;
+            padding: 10px;
+            background: #f1f1f1;
+            border-radius: 5px;
+        }
+
+        hr {
+            margin: 20px 0;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>Gestión de Items</h1>
+
+    <h3>Agregar / Editar Item</h3>
+
+    <input type="text" id="nombre" placeholder="Nombre">
+    <input type="text" id="descripcion" placeholder="Descripción">
+    <button class="btn-guardar" onclick="guardarItem()">Guardar</button>
+
+    <hr>
+
+    <h3>Buscar Item</h3>
+    <input type="text" id="filtro" placeholder="Buscar por nombre..." onkeyup="filtrarItems()">
+
+    <h3>Lista de Items</h3>
+    <ul id="lista"></ul>
+
+    <hr>
+
+</div>
+
+<script>
+let editandoId = null;
+let itemsGlobal = [];
+
+window.onload = () => {
+    cargarItems();
+    cargarUsuarios();
+};
+
+
+// Obtener items
+async function cargarItems() {
+    const res = await fetch('/items');
+    const data = await res.json();
+
+    itemsGlobal = data;
+    mostrarItems(data);
+}
+
+// Mostrar items
+function mostrarItems(items) {
+    const lista = document.getElementById('lista');
+    lista.innerHTML = '';
+
+    if (items.length === 0) {
+        lista.innerHTML = "<li>No hay items registrados</li>";
+        return;
+    }
+
+    items.forEach(item => {
+        const li = document.createElement('li');
+
+        li.innerHTML = `
+            <b>${item.nombre}</b> - ${item.descripcion}
+            <br>
+            <button class="btn-editar" onclick="editarItem(${item.id}, '${item.nombre}', '${item.descripcion}')">Editar</button>
+            <button class="btn-eliminar" onclick="eliminarItem(${item.id})">Eliminar</button>
+        `;
+
+        lista.appendChild(li);
+    });
+}
+
+// Filtro items
+function filtrarItems() {
+    const texto = document.getElementById('filtro').value.toLowerCase();
+
+    const filtrados = itemsGlobal.filter(item =>
+        item.nombre.toLowerCase().includes(texto)
+    );
+
+    mostrarItems(filtrados);
+}
+
+// Guardar (crear o editar)
+async function guardarItem() {
+    const nombre = document.getElementById('nombre').value;
+    const descripcion = document.getElementById('descripcion').value;
+
+    if (!nombre || !descripcion) {
+        alert('Completa todos los campos');
+        return;
+    }
+
+    if (editandoId) {
+        await fetch(`/items/${editandoId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ nombre, descripcion })
+        });
+        editandoId = null;
+    } else {
+        await fetch('/items', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ nombre, descripcion })
+        });
+    }
+
+    limpiarFormulario();
+    cargarItems();
+}
+
+// Editar
+function editarItem(id, nombre, descripcion) {
+    document.getElementById('nombre').value = nombre;
+    document.getElementById('descripcion').value = descripcion;
+    editandoId = id;
+}
+
+// Eliminar
+async function eliminarItem(id) {
+    if (!confirm('¿Eliminar item?')) return;
+
+    await fetch(`/items/${id}`, {
+        method: 'DELETE'
+    });
+
+    cargarItems();
+}
+
+// Limpiar
+function limpiarFormulario() {
+    document.getElementById('nombre').value = '';
+    document.getElementById('descripcion').value = '';
+}
+</script>
+
+</body>
+</html>
